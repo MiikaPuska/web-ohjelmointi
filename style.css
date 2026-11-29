@@ -316,7 +316,29 @@ input[aria-invalid="true"],
 textarea[aria-invalid="true"] {
   border-color: var(--error);
 }
+.cards img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius);
+}
 
+.cards[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.load-error {
+  margin: var(--space-2) 0;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 2px solid var(--error);
+  border-radius: var(--radius);
+}
+
+.load-error p {
+  margin-bottom: var(--space-1);
+}
 [hidden] {
   display: none;
 }

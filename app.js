@@ -1,30 +1,103 @@
 'use strict';
 
+const API = 'https://vectorsigma.org/briefer/api/v1';
+const CUSTOMER = 40;
+
+function apiUrl(path, params = {}) {
+  const url = new URL(`${API}${path}`);
+  url.searchParams.set('customer', CUSTOMER);
+  url.searchParams.set('lang', 'fi');
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url;
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    const error = new Error(`HTTP ${res.status}`);
+    error.status = res.status;
+    error.retryAfter = Number(res.headers.get('Retry-After')) || 3;
+    throw error;
+  }
+  return res.json();
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function getWithRetry(url, onWait, tries = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await getJSON(url);
+    } catch (error) {
+      if (error.status !== 429 || attempt === tries) throw error;
+      onWait(error.retryAfter);
+      await wait(error.retryAfter * 1000);
+    }
+  }
+}
+
+const capitalize = (text) => text.charAt(0).toLocaleUpperCase('fi') + text.slice(1);
+
+function textOf(value) {
+  if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  if (typeof value === 'number') return String(value);
+  return null;
+}
+
+function errorMessage(error, what) {
+  if (error.status === 429) {
+    return `Palvelin on juuri nyt kiireinen, joten ${what} ei voitu ladata. Yritä hetken kuluttua uudelleen.`;
+  }
+  if (error.status >= 500) {
+    return `Palvelimella on häiriö, joten ${what} ei voitu ladata. Yritä hetken kuluttua uudelleen.`;
+  }
+  return `${capitalize(what)} ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.`;
+}
+
 function initListing() {
   const list = document.querySelector('#book-list');
   if (!list) return;
 
-  const PAGE_SIZE = 6;
-  const cards = [...list.querySelectorAll('article')];
+  const template = document.querySelector('#book-template');
   const tools = document.querySelector('#tools');
   const searchForm = document.querySelector('#search-form');
   const searchInput = document.querySelector('#haku');
-  const filterButtons = document.querySelectorAll('[data-filter]');
+  const filters = document.querySelector('#filters');
   const sortToggle = document.querySelector('#sort-button');
   const sortMenu = document.querySelector('#sort-menu');
   const sortButtons = document.querySelectorAll('[data-sort]');
   const statusLine = document.querySelector('#status');
+  const loadError = document.querySelector('#load-error');
+  const loadErrorText = document.querySelector('#load-error-text');
+  const retry = document.querySelector('#retry');
   const empty = document.querySelector('#empty');
   const loadMore = document.querySelector('#load-more');
+  const moreWrap = loadMore.parentElement;
 
-  const state = { query: '', condition: 'kaikki', sort: 'name', visible: PAGE_SIZE };
+  const cards = [];
+  const knownConditions = new Set(['kaikki']);
 
-  const byName = (a, b) => a.dataset.title.localeCompare(b.dataset.title, 'fi');
-  const sorters = {
-    name: byName,
-    'price-asc': (a, b) => Number(a.dataset.price) - Number(b.dataset.price) || byName(a, b),
-    'price-desc': (a, b) => Number(b.dataset.price) - Number(a.dataset.price) || byName(a, b),
+  const state = {
+    query: '',
+    condition: 'kaikki',
+    sort: 'name',
+    total: null,
+    next: null,
+    cursor: null,
+    loading: false,
+    failed: false,
   };
+
+  const priceOf = (card) => (card.dataset.price === '' ? null : Number(card.dataset.price));
+  const byName = (a, b) => a.dataset.title.localeCompare(b.dataset.title, 'fi');
+  const byPrice = (direction) => (a, b) => {
+    const [pa, pb] = [priceOf(a), priceOf(b)];
+    if (pa === null && pb === null) return byName(a, b);
+    if (pa === null) return 1;
+    if (pb === null) return -1;
+    return (pa - pb) * direction || byName(a, b);
+  };
+  const sorters = { name: byName, 'price-asc': byPrice(1), 'price-desc': byPrice(-1) };
 
   function matches(card) {
     const query = state.query.trim().toLocaleLowerCase('fi');
@@ -33,24 +106,105 @@ function initListing() {
     return conditionOk && text.includes(query);
   }
 
+  function makeCard(item) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    const title = textOf(item.title ?? item.name) ?? 'Nimetön teos';
+    const author = textOf(item.author);
+    const condition = textOf(item.condition);
+    const price = item.price == null || Number.isNaN(Number(item.price)) ? null : Number(item.price);
+
+    card.dataset.title = title;
+    card.dataset.author = author ?? '';
+    card.dataset.condition = condition ? condition.toLocaleLowerCase('fi') : '';
+    card.dataset.price = price ?? '';
+
+    card.querySelector('.book-title').textContent = title;
+    card.querySelector('.meta').textContent = [author, condition ? `Kunto: ${condition}` : 'Kunto ei tiedossa']
+      .filter(Boolean)
+      .join(' · ');
+    card.querySelector('.price').textContent =
+      price === null ? 'Kysy hinta myymälästä' : price.toLocaleString('fi-FI', { style: 'currency', currency: 'EUR' });
+
+    const imageUrl = textOf(item.image);
+    if (imageUrl) {
+      const img = document.createElement('img');
+      img.src = new URL(imageUrl, `${API}/`).href;
+      img.alt = `Kansi: ${title}`;
+      img.loading = 'lazy';
+      img.addEventListener('error', () => img.remove());
+      card.prepend(img);
+    }
+    return card;
+  }
+
+  function addFilter(condition) {
+    if (!condition || knownConditions.has(condition)) return;
+    knownConditions.add(condition);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.filter = condition;
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = capitalize(condition);
+    filters.append(button);
+  }
+
   function update() {
     let matched = 0;
-    let shown = 0;
     for (const card of [...cards].sort(sorters[state.sort])) {
       list.append(card);
       const isMatch = matches(card);
+      card.hidden = !isMatch;
       if (isMatch) matched++;
-      card.hidden = !(isMatch && matched <= state.visible);
-      if (!card.hidden) shown++;
     }
-    statusLine.textContent = matched === 0 ? 'Ei tuloksia.' : `Näytetään ${shown} / ${matched} kirjaa`;
-    empty.hidden = matched !== 0;
-    loadMore.parentElement.hidden = shown >= matched;
+
+    const loaded = cards.length;
+    const filtering = state.query.trim() !== '' || state.condition !== 'kaikki';
+    empty.hidden = !(loaded > 0 && matched === 0);
+    moreWrap.hidden = state.next === null || state.failed;
+    if (state.loading || state.failed) return;
+
+    let text;
+    if (loaded === 0) text = 'Luettelo on tällä hetkellä tyhjä.';
+    else if (!filtering) text = `Näytetään ${loaded} / ${state.total ?? loaded} kirjaa`;
+    else if (matched === 0) text = 'Ei hakutuloksia.';
+    else text = `Hakuun sopii ${matched} ladatuista ${loaded} kirjasta.`;
+    if (filtering && state.next !== null) text += ' Näytä lisää kirjoja hakeaksesi koko luettelosta.';
+    statusLine.textContent = text;
+  }
+
+  async function loadPage(cursor) {
+    state.loading = true;
+    state.failed = false;
+    state.cursor = cursor;
+    loadError.hidden = true;
+    list.setAttribute('aria-busy', 'true');
+    statusLine.textContent = 'Ladataan kirjoja…';
+    update();
+    try {
+      const page = await getWithRetry(apiUrl('/items', cursor ? { cursor } : {}), (seconds) => {
+        statusLine.textContent = `Palvelin on kiireinen. Yritetään uudelleen ${seconds} s kuluttua…`;
+      });
+      for (const item of Array.isArray(page.items) ? page.items : []) {
+        const card = makeCard(item);
+        cards.push(card);
+        addFilter(card.dataset.condition);
+      }
+      state.total = typeof page.total === 'number' ? page.total : null;
+      state.next = page.next ?? null;
+    } catch (error) {
+      state.failed = true;
+      loadErrorText.textContent = errorMessage(error, 'kirjoja');
+      loadError.hidden = false;
+      statusLine.textContent = '';
+    } finally {
+      state.loading = false;
+      list.removeAttribute('aria-busy');
+    }
+    update();
   }
 
   searchInput.addEventListener('input', () => {
     state.query = searchInput.value;
-    state.visible = PAGE_SIZE;
     update();
   });
 
@@ -58,21 +212,19 @@ function initListing() {
     event.preventDefault();
   });
 
-  for (const button of filterButtons) {
-    button.addEventListener('click', () => {
-      state.condition = button.dataset.filter;
-      state.visible = PAGE_SIZE;
-      for (const other of filterButtons) {
-        other.setAttribute('aria-pressed', String(other === button));
-      }
-      update();
-    });
-  }
+  filters.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+    state.condition = button.dataset.filter;
+    for (const other of filters.querySelectorAll('[data-filter]')) {
+      other.setAttribute('aria-pressed', String(other === button));
+    }
+    update();
+  });
 
   for (const button of sortButtons) {
     button.addEventListener('click', () => {
       state.sort = button.dataset.sort;
-      state.visible = PAGE_SIZE;
       for (const other of sortButtons) {
         other.setAttribute('aria-pressed', String(other === button));
       }
@@ -82,14 +234,109 @@ function initListing() {
     });
   }
 
-  loadMore.addEventListener('click', () => {
-    state.visible += PAGE_SIZE;
-    update();
-    if (loadMore.parentElement.hidden) statusLine.focus();
+  loadMore.addEventListener('click', async () => {
+    if (state.loading) return;
+    await loadPage(state.next);
+    if (state.failed) retry.focus();
+    else if (moreWrap.hidden) statusLine.focus();
+  });
+
+  retry.addEventListener('click', () => {
+    if (!state.loading) loadPage(state.cursor);
   });
 
   tools.hidden = false;
-  update();
+  loadPage(null);
+}
+
+function renderCustomer(box, customer) {
+  const nodes = [];
+
+  const name = textOf(customer.company ?? customer.name);
+  const addressLines = [textOf(customer.address), textOf(customer.town)].filter(Boolean);
+  if (name || addressLines.length > 0) {
+    const p = document.createElement('p');
+    if (name) {
+      const strong = document.createElement('strong');
+      strong.textContent = name;
+      p.append(strong);
+    }
+    for (const line of addressLines) {
+      if (p.childNodes.length > 0) p.append(document.createElement('br'));
+      p.append(line);
+    }
+    nodes.push(p);
+  }
+
+  const contact = customer.contact;
+  const contactName = textOf(typeof contact === 'string' ? contact : contact?.name);
+  const phone = textOf(customer.phone ?? contact?.phone);
+  const email = textOf(customer.email ?? contact?.email);
+  const contactLines = [
+    contactName && `Yhteyshenkilö: ${contactName}`,
+    phone && `Puhelin: ${phone}`,
+    email && `Sähköposti: ${email}`,
+  ].filter(Boolean);
+  if (contactLines.length > 0) {
+    const p = document.createElement('p');
+    contactLines.forEach((line, index) => {
+      if (index > 0) p.append(document.createElement('br'));
+      p.append(line);
+    });
+    nodes.push(p);
+  }
+
+  const heading = document.createElement('h3');
+  heading.textContent = 'Aukioloajat';
+  nodes.push(heading);
+  const hours = Array.isArray(customer.hours) ? customer.hours : [];
+  if (hours.length === 0) {
+    const p = document.createElement('p');
+    p.textContent = 'Aukioloaikoja ei ole ilmoitettu.';
+    nodes.push(p);
+  } else {
+    const ul = document.createElement('ul');
+    for (const row of hours) {
+      const li = document.createElement('li');
+      if (typeof row === 'string') {
+        li.textContent = row;
+      } else {
+        const days = textOf(row?.days);
+        const open = textOf(row?.open);
+        const close = textOf(row?.close);
+        const time = open && close ? `${open}–${close}` : 'suljettu';
+        li.textContent = days ? `${days}: ${time}` : time;
+      }
+      ul.append(li);
+    }
+    nodes.push(ul);
+  }
+
+  box.replaceChildren(...nodes);
+}
+
+async function initCustomer() {
+  const box = document.querySelector('#customer-info');
+  if (!box) return;
+
+  box.setAttribute('aria-busy', 'true');
+  box.textContent = 'Ladataan yhteystietoja…';
+  try {
+    const customer = await getWithRetry(apiUrl('/customer'), (seconds) => {
+      box.textContent = `Palvelin on kiireinen. Yritetään uudelleen ${seconds} s kuluttua…`;
+    });
+    renderCustomer(box, customer);
+  } catch (error) {
+    const text = document.createElement('p');
+    text.textContent = errorMessage(error, 'yhteystietoja');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Yritä uudelleen';
+    button.addEventListener('click', initCustomer);
+    box.replaceChildren(text, button);
+  } finally {
+    box.removeAttribute('aria-busy');
+  }
 }
 
 function initContact() {
@@ -134,6 +381,7 @@ function initContact() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     } catch {
+    
     }
   }
 
@@ -142,6 +390,7 @@ function initContact() {
       const draft = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
       for (const field of fields) field.value = draft[field.name] ?? '';
     } catch {
+    
     }
   }
 
@@ -171,4 +420,5 @@ function initContact() {
 }
 
 initListing();
+initCustomer();
 initContact();
