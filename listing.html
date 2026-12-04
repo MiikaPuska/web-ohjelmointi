@@ -3,13 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kirjaluettelo | Antikvariaatti Vanha Sivu</title>
+  <title>Kirjaluettelo | Antikvariaatti Vanha Sivu, Ähtäri</title>
+  <meta name="description" content="Selaa Antikvariaatti Vanha Sivun kirjoja Ähtärissä. Hae nimellä tai kirjailijalla, rajaa kunnon mukaan ja katso hinta. Kirjat ladataan pieninä erinä.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Antikvariaatti Vanha Sivu">
+  <meta property="og:locale" content="fi_FI">
+  <meta property="og:title" content="Kirjaluettelo – Antikvariaatti Vanha Sivu">
+  <meta property="og:description" content="Hae kirjoja nimellä tai kirjailijalla ja katso kunto ja hinta.">
+  <meta property="og:url" content="https://miikapuska.github.io/web-ohjelmointi/listing.html">
+  <meta property="og:image" content="https://miikapuska.github.io/web-ohjelmointi/images/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Antikvariaatti Vanha Sivu – kirjoja Ähtärissä">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
-    <a href="index.html"><img src="images/logo.png" alt="Antikvariaatti Vanha Sivu" width="300" height="100"></a>
+    <a href="index.html"><img src="images/logo.webp" alt="Antikvariaatti Vanha Sivu" width="600" height="200"></a>
     <nav aria-label="Päävalikko">
       <ul>
         <li><a href="index.html">Etusivu</a></li>
@@ -23,6 +38,7 @@
   <main>
     <h1>Kirjaluettelo</h1>
     <p>Selaa antikvariaatin kirjoja tai hae nimellä tai kirjailijalla. Kirjoja ladataan kerrallaan vain osa, ja lisää saat painamalla "Näytä lisää kirjoja". Jos et löydä etsimääsi, voit jättää meille toiveen.</p>
+
     <div id="tools" class="tools" hidden>
       <form id="search-form" role="search">
         <div>
@@ -63,7 +79,9 @@
         <p class="price">0,00 €</p>
       </article>
     </template>
-    <div class="cards" id="book-list" aria-busy="true"></div>
+    <div class="cards" id="book-list">
+      <p id="list-fallback">Kirjaluettelo ei ole tällä hetkellä näkyvissä. Voit silti etsiä kirjaa: jätä meille toive <a href="contact.html">toivelomakkeella</a> tai tule käymään antikvariaatissa Ähtärissä.</p>
+    </div>
     <p hidden><button type="button" id="load-more">Näytä lisää kirjoja</button></p>
   </main>
 

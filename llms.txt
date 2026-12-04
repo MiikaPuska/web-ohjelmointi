@@ -1,0 +1,14 @@
+# Antikvariaatti Vanha Sivu
+
+> Ähtärissä toimiva antikvariaatti, jossa on muutama tuhat kirjaa. Sivustolla voi hakea kirjoja nimellä tai kirjailijalla, nähdä jokaisen kirjan kunnon ja hinnan ja jättää toive, jos etsittyä kirjaa ei löydy.
+
+## Sivut
+
+- [Etusivu](https://miikapuska.github.io/web-ohjelmointi/): yleiskuva antikvariaatista ja sivuston osista
+- [Kirjaluettelo](https://miikapuska.github.io/web-ohjelmointi/listing.html): kirjat hakuineen, kuntosuodattimineen ja hintoineen
+- [Tietoa meistä](https://miikapuska.github.io/web-ohjelmointi/about.html): lyhyt kuvaus antikvariaatista
+- [Toivelomake ja yhteystiedot](https://miikapuska.github.io/web-ohjelmointi/contact.html): toiveen jättäminen sekä aukioloajat
+
+## Huomioita
+
+- Kirjaluettelo ja aukioloajat ladataan kurssin rajapinnasta JavaScriptillä, joten ne eivät näy pelkässä HTML:ssä.

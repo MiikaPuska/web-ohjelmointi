@@ -3,13 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Toivelomake | Antikvariaatti Vanha Sivu</title>
+  <title>Toivelomake ja yhteystiedot | Antikvariaatti Vanha Sivu</title>
+  <meta name="description" content="Etkö löytänyt etsimääsi kirjaa? Jätä toive Antikvariaatti Vanha Sivun toivelomakkeella, niin pidämme silmät auki. Sivulla ovat myös aukioloajat ja yhteystiedot.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Antikvariaatti Vanha Sivu">
+  <meta property="og:locale" content="fi_FI">
+  <meta property="og:title" content="Toivelomake ja yhteystiedot – Antikvariaatti Vanha Sivu">
+  <meta property="og:description" content="Etkö löytänyt etsimääsi kirjaa? Jätä meille toive.">
+  <meta property="og:url" content="https://miikapuska.github.io/web-ohjelmointi/contact.html">
+  <meta property="og:image" content="https://miikapuska.github.io/web-ohjelmointi/images/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Antikvariaatti Vanha Sivu – kirjoja Ähtärissä">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
-    <a href="index.html"><img src="images/logo.png" alt="Antikvariaatti Vanha Sivu" width="300" height="100"></a>
+    <a href="index.html"><img src="images/logo.webp" alt="Antikvariaatti Vanha Sivu" width="600" height="200"></a>
     <nav aria-label="Päävalikko">
       <ul>
         <li><a href="index.html">Etusivu</a></li>
@@ -22,8 +37,10 @@
 
   <main>
     <h1>Toivelomake ja yhteystiedot</h1>
-    <p>Etsitkö kirjaa, jota luettelossa ei ole? Kerro meille, mitä etsit, niin pidämme silmät auki. Täytä alla oleva lomake, niin otamme yhteyttä, kun kirja löytyy.</p>    <h2>Lähetä toive</h2>
-    <form id="wish-form" novalidate>
+    <p>Etsitkö kirjaa, jota luettelossa ei ole? Kerro meille, mitä etsit, niin pidämme silmät auki. Täytä alla oleva lomake, niin otamme yhteyttä, kun kirja löytyy.</p>
+    <h2>Lähetä toive</h2>
+    <noscript><p>Toivelomake tarvitsee JavaScriptin. Voit jättää toiveen myös käymällä antikvariaatissa Ähtärissä.</p></noscript>
+    <form id="wish-form" novalidate hidden>
       <div>
         <label for="nimi">Nimesi</label>
         <input id="nimi" name="nimi" type="text" autocomplete="name" required aria-describedby="nimi-error">
@@ -48,7 +65,9 @@
       <p id="form-status" class="status" role="status"></p>
     </form>
     <h2>Yhteystiedot ja aukioloajat</h2>
-    <div id="customer-info" aria-live="polite"></div>
+    <div id="customer-info" aria-live="polite">
+      <p>Antikvariaatti Vanha Sivu, Ähtäri. Aukioloajat näytetään tässä, kun sivu on latautunut kokonaan.</p>
+    </div>
   </main>
 
   <footer>

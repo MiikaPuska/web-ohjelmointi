@@ -131,6 +131,9 @@ function initListing() {
       img.src = new URL(imageUrl, `${API}/`).href;
       img.alt = `Kansi: ${title}`;
       img.loading = 'lazy';
+      img.decoding = 'async';
+      img.width = 200;
+      img.height = 300;
       img.addEventListener('error', () => img.remove());
       card.prepend(img);
     }
@@ -245,6 +248,7 @@ function initListing() {
     if (!state.loading) loadPage(state.cursor);
   });
 
+  document.querySelector('#list-fallback')?.remove();
   tools.hidden = false;
   loadPage(null);
 }
@@ -342,6 +346,7 @@ async function initCustomer() {
 function initContact() {
   const form = document.querySelector('#wish-form');
   if (!form) return;
+  form.hidden = false;
 
   const STORAGE_KEY = 'vanha-sivu-toive';
   const fields = [...form.querySelectorAll('input, textarea')];
@@ -381,7 +386,6 @@ function initContact() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     } catch {
-    
     }
   }
 
@@ -390,7 +394,6 @@ function initContact() {
       const draft = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
       for (const field of fields) field.value = draft[field.name] ?? '';
     } catch {
-    
     }
   }
 

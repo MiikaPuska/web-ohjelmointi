@@ -318,8 +318,11 @@ textarea[aria-invalid="true"] {
 }
 .cards img {
   display: block;
+  width: 100%;
   max-width: 100%;
   height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
   margin-bottom: var(--space-1);
   border-radius: var(--radius);
 }
@@ -341,4 +344,19 @@ textarea[aria-invalid="true"] {
 }
 [hidden] {
   display: none;
+}
+
+header img {
+  width: 18.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
