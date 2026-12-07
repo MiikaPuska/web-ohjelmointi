@@ -1,7 +1,7 @@
 'use strict';
 
 const API = 'https://vectorsigma.org/briefer/api/v1';
-const CUSTOMER = 40;
+const CUSTOMER = 10;
 
 function apiUrl(path, params = {}) {
   const url = new URL(`${API}${path}`);
