@@ -87,6 +87,7 @@ function initListing() {
     cursor: null,
     loading: false,
     failed: false,
+    added: 0,
     run: 0,
   };
 
@@ -165,7 +166,7 @@ function initListing() {
 
     let text;
     if (loaded === 0) text = 'Luettelo on tällä hetkellä tyhjä.';
-    else if (!filtering) text = `Näytetään ${loaded} / ${state.total ?? loaded} kirjaa`;
+    else if (!filtering) text = `${state.added > 0 ? `Lisättiin ${state.added} kirjaa. ` : ''}Näytetään ${loaded} / ${state.total ?? loaded} kirjaa`;
     else if (matched === 0) text = 'Ei hakutuloksia.';
     else text = `Hakuun sopii ${matched} ladatuista ${loaded} kirjasta.`;
     if (filtering && state.next !== null) text += ' Näytä lisää kirjoja hakeaksesi koko luettelosta.';
@@ -204,11 +205,14 @@ function initListing() {
         if (run === state.run) statusLine.textContent = `Palvelin on kiireinen. Yritetään uudelleen ${seconds} s kuluttua…`;
       });
       if (run !== state.run) return;
+      let added = 0;
       for (const item of Array.isArray(page.items) ? page.items : []) {
         const card = makeCard(item);
         cards.push(card);
         addFilter(card.dataset.condition);
+        added++;
       }
+      state.added = cursor ? added : 0;
       state.total = typeof page.total === 'number' ? page.total : null;
       state.next = page.next ?? null;
     } catch (error) {
@@ -225,6 +229,7 @@ function initListing() {
 
   function restart() {
     state.run++;
+    state.added = 0;
     for (const card of cards) card.remove();
     cards.length = 0;
     state.total = null;
@@ -235,6 +240,7 @@ function initListing() {
 
   searchInput.addEventListener('input', () => {
     state.query = searchInput.value;
+    state.added = 0;
     update();
   });
 
@@ -246,6 +252,7 @@ function initListing() {
     const button = event.target.closest('[data-filter]');
     if (!button) return;
     state.condition = button.dataset.filter;
+    state.added = 0;
     for (const other of filters.querySelectorAll('[data-filter]')) {
       other.setAttribute('aria-pressed', String(other === button));
     }
@@ -505,7 +512,6 @@ function makeNewsCard(item, read) {
     if (isRead) card.dataset.read = 'true';
     else card.removeAttribute('data-read');
     button.textContent = isRead ? 'Luettu' : 'Merkitse luetuksi';
-    button.setAttribute('aria-pressed', String(isRead));
   }
 
   button.addEventListener('click', () => {
