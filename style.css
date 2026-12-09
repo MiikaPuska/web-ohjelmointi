@@ -360,3 +360,7 @@ header img {
     scroll-behavior: auto !important;
   }
 }
+
+#news time { display: block; margin-bottom: 0.25rem; }
+#news article[data-read="true"] { opacity: 0.7; }
+#news { margin-bottom: var(--space-4); }

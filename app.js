@@ -131,9 +131,6 @@ function initListing() {
       img.src = new URL(imageUrl, `${API}/`).href;
       img.alt = `Kansi: ${title}`;
       img.loading = 'lazy';
-      img.decoding = 'async';
-      img.width = 200;
-      img.height = 300;
       img.addEventListener('error', () => img.remove());
       card.prepend(img);
     }
@@ -346,7 +343,6 @@ async function initCustomer() {
 function initContact() {
   const form = document.querySelector('#wish-form');
   if (!form) return;
-  form.hidden = false;
 
   const STORAGE_KEY = 'vanha-sivu-toive';
   const fields = [...form.querySelectorAll('input, textarea')];
@@ -386,6 +382,7 @@ function initContact() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     } catch {
+    
     }
   }
 
@@ -394,6 +391,7 @@ function initContact() {
       const draft = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
       for (const field of fields) field.value = draft[field.name] ?? '';
     } catch {
+    
     }
   }
 
@@ -422,6 +420,90 @@ function initContact() {
   loadDraft();
 }
 
+const READ_KEY = 'vanha-sivu-luetut-uutiset';
+
+function readIds() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(READ_KEY) ?? '[]');
+    return new Set(Array.isArray(stored) ? stored : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadIds(ids) {
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify([...ids]));
+  } catch {
+    return;
+  }
+}
+
+function formatDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
+  if (!match) return null;
+  return `${Number(match[3])}.${Number(match[2])}.${match[1]}`;
+}
+
+function makeNewsCard(item, read) {
+  const id = String(item.id);
+  const card = document.createElement('article');
+  card.dataset.id = id;
+
+  const date = formatDate(item.date);
+  if (date) {
+    const time = document.createElement('time');
+    time.className = 'meta';
+    time.dateTime = String(item.date);
+    time.textContent = date;
+    card.append(time);
+  }
+
+  const title = document.createElement('h3');
+  title.textContent = String(item.title ?? '');
+  const text = document.createElement('p');
+  text.textContent = String(item.text ?? '');
+  const button = document.createElement('button');
+  button.type = 'button';
+
+  function show(isRead) {
+    if (isRead) card.dataset.read = 'true';
+    else card.removeAttribute('data-read');
+    button.textContent = isRead ? 'Luettu' : 'Merkitse luetuksi';
+    button.setAttribute('aria-pressed', String(isRead));
+  }
+
+  button.addEventListener('click', () => {
+    read.add(id);
+    saveReadIds(read);
+    show(true);
+  });
+
+  show(read.has(id));
+  card.append(title, text, button);
+  return card;
+}
+
+async function initNews() {
+  const box = document.querySelector('#news');
+  const list = document.querySelector('#news-list');
+  if (!box || !list) return;
+
+  let items;
+  try {
+    const data = await getWithRetry(apiUrl('/news'), () => {});
+    items = Array.isArray(data?.items) ? data.items.slice(0, 3) : [];
+  } catch {
+    return;
+  }
+  if (items.length === 0) return;
+
+  const read = readIds();
+  list.replaceChildren(...items.map((item) => makeNewsCard(item, read)));
+  box.hidden = false;
+}
+
 initListing();
 initCustomer();
 initContact();
+initNews();
