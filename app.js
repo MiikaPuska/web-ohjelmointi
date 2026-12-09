@@ -76,6 +76,7 @@ function initListing() {
 
   const cards = [];
   const knownConditions = new Set(['kaikki']);
+  let labels = {};
 
   const state = {
     query: '',
@@ -86,18 +87,16 @@ function initListing() {
     cursor: null,
     loading: false,
     failed: false,
+    run: 0,
   };
 
-  const priceOf = (card) => (card.dataset.price === '' ? null : Number(card.dataset.price));
   const byName = (a, b) => a.dataset.title.localeCompare(b.dataset.title, 'fi');
-  const byPrice = (direction) => (a, b) => {
-    const [pa, pb] = [priceOf(a), priceOf(b)];
-    if (pa === null && pb === null) return byName(a, b);
-    if (pa === null) return 1;
-    if (pb === null) return -1;
-    return (pa - pb) * direction || byName(a, b);
+
+  const conditionWord = (raw) => {
+    const value = textOf(raw);
+    if (value === null) return null;
+    return textOf(labels[value]) ?? value;
   };
-  const sorters = { name: byName, 'price-asc': byPrice(1), 'price-desc': byPrice(-1) };
 
   function matches(card) {
     const query = state.query.trim().toLocaleLowerCase('fi');
@@ -110,7 +109,7 @@ function initListing() {
     const card = template.content.firstElementChild.cloneNode(true);
     const title = textOf(item.title ?? item.name) ?? 'Nimetön teos';
     const author = textOf(item.author);
-    const condition = textOf(item.condition);
+    const condition = conditionWord(item.condition);
     const price = item.price == null || Number.isNaN(Number(item.price)) ? null : Number(item.price);
 
     card.dataset.title = title;
@@ -143,14 +142,15 @@ function initListing() {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.filter = condition;
-    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', String(state.condition === condition));
     button.textContent = capitalize(condition);
     filters.append(button);
   }
 
   function update() {
+    const order = state.sort === 'name' ? [...cards].sort(byName) : cards;
     let matched = 0;
-    for (const card of [...cards].sort(sorters[state.sort])) {
+    for (const card of order) {
       list.append(card);
       const isMatch = matches(card);
       card.hidden = !isMatch;
@@ -172,7 +172,23 @@ function initListing() {
     statusLine.textContent = text;
   }
 
+  async function loadLabels() {
+    try {
+      const customer = await getWithRetry(apiUrl('/customer'), () => {});
+      const found = customer?.conditions;
+      if (found && typeof found === 'object') labels = found;
+    } catch {
+      labels = {};
+    }
+    const keys = Object.keys(labels).sort((a, b) => Number(a) - Number(b));
+    for (const key of keys) {
+      const word = textOf(labels[key]);
+      if (word) addFilter(word.toLocaleLowerCase('fi'));
+    }
+  }
+
   async function loadPage(cursor) {
+    const run = state.run;
     state.loading = true;
     state.failed = false;
     state.cursor = cursor;
@@ -180,10 +196,14 @@ function initListing() {
     list.setAttribute('aria-busy', 'true');
     statusLine.textContent = 'Ladataan kirjoja…';
     update();
+    const params = {};
+    if (cursor) params.cursor = cursor;
+    if (state.sort === 'price-asc') params.sort = 'price';
     try {
-      const page = await getWithRetry(apiUrl('/items', cursor ? { cursor } : {}), (seconds) => {
-        statusLine.textContent = `Palvelin on kiireinen. Yritetään uudelleen ${seconds} s kuluttua…`;
+      const page = await getWithRetry(apiUrl('/items', params), (seconds) => {
+        if (run === state.run) statusLine.textContent = `Palvelin on kiireinen. Yritetään uudelleen ${seconds} s kuluttua…`;
       });
+      if (run !== state.run) return;
       for (const item of Array.isArray(page.items) ? page.items : []) {
         const card = makeCard(item);
         cards.push(card);
@@ -192,15 +212,25 @@ function initListing() {
       state.total = typeof page.total === 'number' ? page.total : null;
       state.next = page.next ?? null;
     } catch (error) {
+      if (run !== state.run) return;
       state.failed = true;
       loadErrorText.textContent = errorMessage(error, 'kirjoja');
       loadError.hidden = false;
       statusLine.textContent = '';
-    } finally {
-      state.loading = false;
-      list.removeAttribute('aria-busy');
     }
+    state.loading = false;
+    list.removeAttribute('aria-busy');
     update();
+  }
+
+  function restart() {
+    state.run++;
+    for (const card of cards) card.remove();
+    cards.length = 0;
+    state.total = null;
+    state.next = null;
+    state.cursor = null;
+    loadPage(null);
   }
 
   searchInput.addEventListener('input', () => {
@@ -224,13 +254,17 @@ function initListing() {
 
   for (const button of sortButtons) {
     button.addEventListener('click', () => {
+      if (state.sort === button.dataset.sort) {
+        sortMenu.hidePopover();
+        return;
+      }
       state.sort = button.dataset.sort;
       for (const other of sortButtons) {
         other.setAttribute('aria-pressed', String(other === button));
       }
       sortToggle.textContent = `Järjestys: ${button.textContent}`;
       sortMenu.hidePopover();
-      update();
+      restart();
     });
   }
 
@@ -247,7 +281,8 @@ function initListing() {
 
   document.querySelector('#list-fallback')?.remove();
   tools.hidden = false;
-  loadPage(null);
+  statusLine.textContent = 'Ladataan kirjoja…';
+  loadLabels().then(() => loadPage(null));
 }
 
 function renderCustomer(box, customer) {
