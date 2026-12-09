@@ -385,6 +385,7 @@ async function initCustomer() {
 function initContact() {
   const form = document.querySelector('#wish-form');
   if (!form) return;
+  form.hidden = false;
 
   const STORAGE_KEY = 'vanha-sivu-toive';
   const fields = [...form.querySelectorAll('input, textarea')];
